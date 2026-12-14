@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="hy">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>ECHO GRID — Version 10</title>
+    <link rel="stylesheet" href="style.css" />
+    <!-- <link rel="stylesheet" href="./media.css"> -->
+</head>
+
+<body>
+
+    <div class="header">
+        <div class="top-bar">
+            <h1>ECHO GRID</h1>
+            <button id="muteBtn" class="icon-btn" onclick="toggleMute()" title="Ձայն (M)">🔊 Ձայն</button>
+        </div>
+        <div class="stats">
+                <span>Մակարդակ: <strong id="level-display">1 / 50</strong></span>
+            <span class="lives-box" id="lives-display">♥♥♥</span>
+            <span>Քայլեր: <strong id="moves-display">0</strong></span>
+            <span>Par: <strong id="par-display">-</strong></span>
+            <span class="stars-box" id="best-stars-display">☆☆☆</span>
+        </div>
+    </div>
+
+    <div class="stage-wrapper">
+        <canvas id="gameCanvas" width="480" height="480"></canvas>
+
+        <!-- Մեկնարկային էկրան (Start Screen) -->
+        <div class="overlay-screen start-screen open" id="startScreen">
+            <div class="start-badge">MINIMALIST PUZZLE</div>
+            <h2 class="start-title">ECHO GRID</h2>
+            <p class="start-desc">
+                Շարժիր երկու միավորներին միաժամանակ՝ <span class="badge-blue">կապույտը</span> քո ուղղությամբ,
+                <span class="badge-orange">նարնջագույնը</span>՝ հակառակ։ Հասցրու երկուսին էլ իրենց պորտալներին։
+            </p>
+            <div class="start-actions">
+                <button class="play-btn" onclick="startGame()">▶ Խաղալ</button>
+                <button class="secondary-btn" onclick="openLevelEditor()">✎ Level Editor</button>
+                <button class="secondary-btn" onclick="openLevelsFromStart()">☰ Մակարդակներ</button>
+            </div>
+        </div>
+
+        <!-- Մակարդակների ընտրության ցանկ -->
+        <div class="level-modal" id="levelModal" role="dialog" aria-label="Մակարդակների ընտրություն">
+            <div class="modal-top">
+                <span class="modal-title">Մակարդակներ · 5 գլուխ</span>
+                <span class="total-stars-pill" id="totalStarsBadge">★ 0 / 66</span>
+                <button class="close-btn" onclick="toggleLevelSelect(false)">Փակել (Esc)</button>
+            </div>
+            <div class="level-grid" id="levelGrid"></div>
+            <div class="modal-footer">
+                <button class="danger-btn" onclick="resetProgress()">🗑 Զրոյացնել առաջընթացը</button>
+            </div>
+        </div>
+
+        <div class="overlay-screen victory-screen" id="winScreen" aria-live="polite">
+            <div class="start-badge">LEVEL COMPLETE</div>
+            <h2 class="start-title">ՀՐԱՇԱԼԻ Է!</h2>
+            <div class="victory-stars" id="victoryStars">★★★</div>
+            <p class="start-desc" id="victorySummary">Քայլեր՝ 0 · Par՝ 0</p>
+            <div class="start-actions">
+                <button class="play-btn" id="nextLevelBtn" onclick="nextLevel()">Հաջորդ մակարդակ →</button>
+                <button class="secondary-btn" onclick="replayLevel()">↻ Կրկնել</button>
+                <button class="secondary-btn" onclick="closeWinToLevels()">☰ Մակարդակներ</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="hint-banner" id="hintBanner" aria-live="polite"></div>
+
+    <div class="controls">
+        <button class="accent-btn" onclick="toggleLevelSelect()">☰ Մակարդակներ (L)</button>
+        <button class="hint-btn" onclick="useHint()">💡 Հուշում · 3 փուլ (H)</button>
+        <button onclick="undoMove()">↩ Հետ (Z)</button>
+        <button onclick="restartLevel()">↻ Նորից (R)</button>
+    </div>
+
+    <div class="legend">
+        <strong>Սլաքներ / WASD</strong> — շարժում ·
+        <span class="badge-ice">Սառույց</span> — սահում է ·
+        <span class="badge-bomb">Ռումբ</span> — 1 կյանք ·
+        <span class="badge-tele">Տելեպորտ</span> — երկկողմանի / միակողմանի ·
+        <span class="badge-key">Բանալի</span> — բացում է դուռը ·
+        <span class="badge-fragile">Փխրուն սալիկ</span> — փլվում է անցնելուց հետո
+    </div>
+
+
+    <section class="editor-screen" id="editorScreen" aria-label="Level Editor" aria-hidden="true">
+      <div class="editor-shell">
+        <header class="editor-header">
+          <div><div class="start-badge">ECHO GRID · CREATOR</div><h2>Level Editor</h2><p>Ստեղծիր քո սեփական գլուխկոտրուկը</p></div>
+          <button class="close-btn" onclick="closeLevelEditor()">Փակել ✕</button>
+        </header>
+        <div class="editor-layout">
+          <aside class="editor-sidebar">
+            <h3>Գործիքներ</h3>
+            <div class="editor-palette" id="editorPalette"></div>
+            <div class="editor-piece-settings" id="editorPieceSettings"></div>
+            <div class="editor-settings">
+              <label class="editor-name">Անուն <input id="editorName" type="text" maxlength="48" value="Իմ մակարդակը"></label>
+              <label>Սյունակներ <input id="editorCols" type="number" min="5" max="12" value="8"></label>
+              <label>Տողեր <input id="editorRows" type="number" min="5" max="12" value="8"></label>
+              <label>Par <input id="editorPar" type="number" min="1" max="99" value="8"></label>
+              <button class="secondary-btn" onclick="resizeEditorGrid()">Փոխել չափը</button>
+            </div>
+            <div class="editor-actions">
+              <button onclick="editorUndo()">↶ Undo</button><button onclick="editorRedo()">↷ Redo</button>
+              <button onclick="clearEditorGrid()">Մաքրել</button>
+              <button onclick="newEditorLevel()">Նոր մակարդակ</button>
+              <button onclick="addGreenTriangle()">+ Կանաչ եռանկյուն</button>
+              <button onclick="addPinkTriangle()">+ Վարդագույն եռանկյուն</button>
+            </div>
+          </aside>
+          <main class="editor-main">
+            <div class="editor-board-wrap"><div id="editorBoard" class="editor-board"></div></div>
+            <div class="editor-toolbar">
+              <button class="play-btn" onclick="testEditorLevel()">▶ Փորձարկել</button>
+              <button class="accent-btn" onclick="saveEditorLevel()">Պահպանել</button>
+              <button onclick="exportEditorLevel()">Export JSON</button>
+              <button onclick="document.getElementById('editorImportFile').click()">Import JSON</button>
+              <input id="editorImportFile" type="file" accept="application/json,.json" hidden onchange="importEditorLevel(event)">
+            </div>
+            <p class="editor-note" id="editorMessage" aria-live="polite">Ընտրիր գործիքը, ապա սեղմիր խաղատախտակի վանդակի վրա։</p>
+            <section class="saved-levels"><h3>Պահպանված մակարդակներ</h3><div id="savedLevelList"></div></section>
+          </main>
+        </div>
+      </div>
+    </section>
+
+    <script src="levels.js"></script>
+    <script src="game.js"></script>
+    <script src="editor.js"></script>
+</body>
+
+</html>
