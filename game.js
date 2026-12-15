@@ -19,6 +19,75 @@ const nextLevelBtn = document.getElementById('nextLevelBtn');
 
 const MAX_LIVES = 3;
 
+
+function startDailyChallenge() {
+  const now = new Date();
+  const stamp = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+  let hash = 0; for (const ch of stamp) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+  const idx = hash % LEVELS.length;
+  loadLevel(idx);
+  dailyMode = true;
+  dailyChallengeDate = stamp;
+  isStartOpen = false;
+  startScreen.classList.remove('open');
+  hintBanner.textContent = `📅 Daily Challenge · ${stamp} · Այսօրվա մակարդակ #${idx+1}`;
+}
+function playLastReplay() {
+  const rawLevel = localStorage.getItem('echoGridLastReplayLevel');
+  const idx = Number(rawLevel);
+  if (rawLevel === null || !Number.isInteger(idx) || idx < 0 || idx >= LEVELS.length) {
+    hintBanner.textContent = 'Replay դեռ չկա․ ավարտիր որևէ մակարդակ՝ խաղը պահպանելու համար։'; return;
+  }
+  let data;
+  try { data = JSON.parse(localStorage.getItem(`echoGridReplay_${idx}`) || 'null'); } catch(e) {}
+  if (!data || !Array.isArray(data.moves) || !data.moves.length) {
+    hintBanner.textContent = 'Պահպանված Replay չի գտնվել։'; return;
+  }
+  clearTimeout(replayTimer);
+  loadLevel(idx);
+  isStartOpen = false; startScreen.classList.remove('open');
+  isReplaying = true;
+  hintBanner.textContent = `▶ Replay · Մակարդակ #${idx+1}`;
+  let i = 0;
+  const step = () => {
+    if (i >= data.moves.length || isWon || isGameOver) { isReplaying = false; return; }
+    const m = data.moves[i++];
+    movePlayers(m.dx, m.dy);
+    replayTimer = setTimeout(step, reduceMotion ? 80 : 360);
+  };
+  replayTimer = setTimeout(step, 250);
+}
+function openSettings() {
+  const screen = document.getElementById('settingsScreen');
+  document.getElementById('soundSetting').checked = !isMuted;
+  document.getElementById('motionSetting').checked = reduceMotion;
+  document.getElementById('hapticsSetting').checked = hapticsEnabled;
+  screen.classList.add('open'); screen.setAttribute('aria-hidden','false');
+}
+function closeSettings() {
+  const screen = document.getElementById('settingsScreen');
+  screen.classList.remove('open'); screen.setAttribute('aria-hidden','true');
+}
+function saveSettings() {
+  isMuted = !document.getElementById('soundSetting').checked;
+  reduceMotion = document.getElementById('motionSetting').checked;
+  hapticsEnabled = document.getElementById('hapticsSetting').checked;
+  localStorage.setItem('echoGridMuted', String(isMuted));
+  localStorage.setItem('echoGridReduceMotion', String(reduceMotion));
+  localStorage.setItem('echoGridHaptics', String(hapticsEnabled));
+  updateMuteUI(); closeSettings();
+}
+function mobileMove(dx,dy) {
+  if (hapticsEnabled && navigator.vibrate) navigator.vibrate(12);
+  movePlayers(dx,dy);
+}
+window.startDailyChallenge = startDailyChallenge;
+window.playLastReplay = playLastReplay;
+window.openSettings = openSettings;
+window.closeSettings = closeSettings;
+window.saveSettings = saveSettings;
+window.mobileMove = mobileMove;
+
 // --- Ձայնային սինթեզատոր և Mute ---
 let isMuted = localStorage.getItem('echoGridMuted') === 'true';
 const AudioContextClass = window.AudioContext || window.webkitAudioContext;
@@ -93,6 +162,13 @@ let autoTimer = null;
 let particles = [];
 let goalBurstTriggered = {};
 let hasKey = false;
+let moveLog = [];
+let replayTimer = null;
+let isReplaying = false;
+let reduceMotion = localStorage.getItem('echoGridReduceMotion') === 'true';
+let hapticsEnabled = localStorage.getItem('echoGridHaptics') === 'true';
+let dailyMode = false;
+let dailyChallengeDate = null;
 
 function formatStars(count) {
   return '★'.repeat(count) + '☆'.repeat(Math.max(0, 3 - count));
@@ -162,7 +238,7 @@ function renderLevelSelect() {
       card.innerHTML = `
         <span class="level-num">#${idx + 1}${countBadge}</span>
         <span class="level-stars">${formatStars(stars)}</span>
-        <span class="level-par">Par: ${lvl.par}</span>
+        <span class="level-par">Գնահատական՝ ${stars}/3 · Par: ${lvl.par}</span>
       `;
       levelGrid.appendChild(card);
     }
@@ -299,6 +375,9 @@ function getDirForRule(rule, dx, dy) {
 // --- Մակարդակի բեռնում և շարժում ---
 function loadLevel(index) {
   clearTimeout(autoTimer);
+  clearTimeout(replayTimer);
+  replayTimer = null;
+  isReplaying = false;
   currentLevelIdx = ((index % LEVELS.length) + LEVELS.length) % LEVELS.length;
   const lvl = LEVELS[currentLevelIdx];
   activeLevel = lvl;
@@ -309,6 +388,9 @@ function loadLevel(index) {
   particles = [];
   goalBurstTriggered = {};
   history = [];
+  moveLog = [];
+  dailyMode = false;
+  dailyChallengeDate = null;
   moves = 0;
   lives = MAX_LIVES;
   hintIndex = 0;
@@ -325,13 +407,16 @@ function loadLevel(index) {
 
 function startCustomLevel(level) {
   clearTimeout(autoTimer);
+  clearTimeout(replayTimer);
+  replayTimer = null;
+  isReplaying = false;
   activeLevel = JSON.parse(JSON.stringify(level));
   isCustomTesting = true;
   currentLevelIdx = -1;
   grid = activeLevel.grid.map(row => [...row]);
   hasKey = false;
   entities = buildEntitiesFromLevel(activeLevel);
-  particles = []; goalBurstTriggered = {}; history = []; moves = 0; lives = MAX_LIVES;
+  particles = []; goalBurstTriggered = {}; history = []; moveLog = []; dailyMode = false; dailyChallengeDate = null; moves = 0; lives = MAX_LIVES;
   hintIndex = 0; hintBanner.textContent = ''; isWon = false; isGameOver = false;
   earnedStars = 0; overlayAlpha = 0; winScreen.classList.remove('open');
   startScreen.classList.remove('open'); isStartOpen = false;
@@ -489,6 +574,7 @@ function movePlayers(dx, dy) {
   }
 
   history.push(prevState);
+  if (!isReplaying) moveLog.push({ dx, dy });
 
   if (anyMoved) {
     const oldPositions = entities.map(e => ({ x: e.x, y: e.y }));
@@ -541,7 +627,12 @@ function movePlayers(dx, dy) {
     if (lives === 0) {
       isGameOver = true;
       autoTimer = setTimeout(() => {
-        loadLevel(currentLevelIdx);
+        // Custom levels use index -1; never route their retry to a built-in level.
+        if (isCustomTesting && activeLevel) {
+          startCustomLevel(activeLevel);
+        } else {
+          loadLevel(currentLevelIdx);
+        }
       }, 1200);
       return;
     }
@@ -559,6 +650,7 @@ function movePlayers(dx, dy) {
 function undoMove() {
   if (isStartOpen || history.length === 0 || isWon || isGameOver || isLevelSelectOpen) return;
   const last = history.pop();
+  if (moveLog.length) moveLog.pop();
   last.positions.forEach((pos, idx) => {
     if (entities[idx]) {
       entities[idx].x = pos.x;
@@ -593,10 +685,21 @@ function checkWin() {
       localStorage.setItem('echoGridStars', JSON.stringify(bestStars));
     }
     updateUI();
+    if (!isCustomTesting && !isReplaying) {
+      try {
+        if (dailyMode && dailyChallengeDate) {
+          localStorage.setItem(`echoGridDaily_${dailyChallengeDate}`, JSON.stringify({ level: currentLevelIdx, moves, stars: earnedStars }));
+        }
+        const replayKey = `echoGridReplay_${currentLevelIdx}`;
+        localStorage.setItem(replayKey, JSON.stringify({ date: new Date().toISOString(), moves: moveLog }));
+        localStorage.setItem('echoGridLastReplayLevel', String(currentLevelIdx));
+      } catch (e) {}
+    }
     if (isLevelSelectOpen) renderLevelSelect();
 
     victoryStars.textContent = formatStars(earnedStars);
-    victorySummary.textContent = isCustomTesting ? `Սեփական մակարդակ · Քայլեր՝ ${moves} · Par՝ ${par}` : `Քայլեր՝ ${moves} · Par՝ ${par} · Լավագույն արդյունք՝ ${formatStars(bestStars[currentLevelIdx] || earnedStars)}`;
+    const rating = earnedStars === 3 ? 'Գերազանց' : earnedStars === 2 ? 'Լավ' : 'Ավարտված';
+    victorySummary.textContent = isCustomTesting ? `Սեփական մակարդակ · Քայլեր՝ ${moves} · Par՝ ${par}` : `${dailyMode ? 'Daily Challenge · ' : ''}Քայլեր՝ ${moves} · Par՝ ${par} · Գնահատական՝ ${rating} ${formatStars(earnedStars)} · Լավագույն՝ ${formatStars(bestStars[currentLevelIdx] || earnedStars)}`;
     nextLevelBtn.textContent = isCustomTesting ? 'Վերադառնալ Editor →' : (currentLevelIdx === LEVELS.length - 1 ? 'Խաղի ավարտ →' : 'Հաջորդ մակարդակ →');
     winScreen.classList.add('open');
 
@@ -950,8 +1053,9 @@ function render(now = 0) {
   const pulse = (Math.sin(now * 0.008) + 1) * 0.5;
 
   entities.forEach((ent) => {
-    ent.renderX += (ent.x - ent.renderX) * 0.28;
-    ent.renderY += (ent.y - ent.renderY) * 0.28;
+    const easing = reduceMotion ? 1 : 0.28;
+    ent.renderX += (ent.x - ent.renderX) * easing;
+    ent.renderY += (ent.y - ent.renderY) * easing;
     ent.squashX += (1 - ent.squashX) * 0.22;
     ent.squashY += (1 - ent.squashY) * 0.22;
   });

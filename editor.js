@@ -1,4 +1,4 @@
-/* ECHO GRID Version 10 — standalone Level Editor.
+/* ECHO GRID Version 9 Pro — standalone Level Editor.
    The editor only authors level data; all gameplay rules remain in game.js. */
 (() => {
   'use strict';
@@ -94,13 +94,46 @@
   function resizeEditorGrid() {
     const rows=Math.max(5,Math.min(12,Number($('editorRows').value)||8));
     const cols=Math.max(5,Math.min(12,Number($('editorCols').value)||8));
-    pushUndo(); const old=model; const next=blankLevel(rows,cols);
-    for(let y=0;y<Math.min(rows,old.grid.length);y++) for(let x=0;x<Math.min(cols,old.grid[0].length);x++) next.grid[y][x]=old.grid[y][x];
-    next.pieces=clone(old.pieces||[]).map(pc=>({...pc,x:Math.min(pc.x,cols-2),y:Math.min(pc.y,rows-2)}));
-    next.par=old.par; next.name=old.name; next.hints=old.hints;
-    next.grid=next.grid.map(row=>row.map(v=>v===2||v===3?0:v));
-    for(const pc of next.pieces) { if(pc.goalCell>=2&&pc.goalCell<=9) { const goal=old.grid.flatMap((row,yy)=>row.map((v,xx)=>v===pc.goalCell?{x:xx,y:yy}:null)).find(Boolean); if(goal&&goal.x<cols-1&&goal.y<rows-1) next.grid[goal.y][goal.x]=pc.goalCell; } }
-    model=next; renderPalette(); renderBoard(); message('Խաղատախտակի չափը փոխվեց։');
+    pushUndo();
+    const old=model, next=blankLevel(rows,cols);
+    for(let y=0;y<Math.min(rows,old.grid.length);y++) {
+      for(let x=0;x<Math.min(cols,old.grid[0].length);x++) next.grid[y][x]=old.grid[y][x];
+    }
+    next.par=old.par; next.name=old.name; next.hints=clone(old.hints||[]);
+
+    // Goal tiles are restored from piece data below so shrinking cannot silently delete them.
+    next.grid=next.grid.map(row=>row.map(v=>[2,3,8,9].includes(v)?0:v));
+    const takenStarts=new Set();
+    const findFree=(preferredX,preferredY,blocked=[])=>{
+      const candidates=[];
+      for(let y=1;y<rows-1;y++) for(let x=1;x<cols-1;x++) candidates.push({x,y});
+      candidates.sort((a,b)=>
+        (Math.abs(a.x-preferredX)+Math.abs(a.y-preferredY))-
+        (Math.abs(b.x-preferredX)+Math.abs(b.y-preferredY))
+      );
+      return candidates.find(({x,y})=>
+        next.grid[y][x]===0 && !takenStarts.has(`${x},${y}`) &&
+        !blocked.includes(`${x},${y}`)
+      ) || null;
+    };
+    next.pieces=clone(old.pieces||[]).map(pc=>{
+      const sx=Math.max(1,Math.min(cols-2,pc.x));
+      const sy=Math.max(1,Math.min(rows-2,pc.y));
+      let start=(next.grid[sy][sx]===0 && !takenStarts.has(`${sx},${sy}`))?{x:sx,y:sy}:findFree(sx,sy);
+      if(!start) start={x:sx,y:sy};
+      takenStarts.add(`${start.x},${start.y}`);
+      return {...pc,x:start.x,y:start.y};
+    });
+
+    for(const pc of next.pieces) {
+      const oldGoal=old.grid.flatMap((row,y)=>row.map((v,x)=>v===pc.goalCell?{x,y}:null)).find(Boolean);
+      const gx=Math.max(1,Math.min(cols-2,oldGoal?.x ?? cols-2));
+      const gy=Math.max(1,Math.min(rows-2,oldGoal?.y ?? rows-2));
+      const blocked=next.pieces.map(piece=>`${piece.x},${piece.y}`);
+      let goal=(next.grid[gy][gx]===0 && !blocked.includes(`${gx},${gy}`))?{x:gx,y:gy}:findFree(gx,gy,blocked);
+      if(goal) next.grid[goal.y][goal.x]=pc.goalCell;
+    }
+    model=next; renderPalette(); renderBoard(); message('Խաղատախտակի չափը փոխվեց։ Նպատակներն ու ֆիգուրները պահպանվեցին հնարավոր ազատ վանդակներում։');
   }
   function clearEditorGrid() { pushUndo(); const fresh=blankLevel(model.grid.length,model.grid[0].length); fresh.name=model.name; model=fresh; renderBoard(); renderPalette(); }
   function newEditorLevel() { pushUndo(); model=blankLevel(); renderBoard(); message('Ստեղծվեց նոր դատարկ մակարդակ։'); }
@@ -109,6 +142,9 @@
   function addEditorPiece(shape) {
     if(model.pieces.length>=4){message('Առավելագույնը 4 ֆիգուր կարող է լինել։','error');return;}
     const isTriangle=shape==='triangle', goalCell=isTriangle?8:9;
+    if(model.pieces.some(pc=>pc.goalCell===goalCell) || model.grid.some(row=>row.includes(goalCell))) {
+      message('Այս ֆիգուրի նպատակը արդեն օգտագործվում է։','error'); return;
+    }
     const taken=new Set(model.pieces.map(pc=>`${pc.x},${pc.y}`));
     const empties=[];
     for(let y=1;y<model.grid.length-1;y++) for(let x=1;x<model.grid[0].length-1;x++) if(model.grid[y][x]===0&&!taken.has(`${x},${y}`)) empties.push({x,y});

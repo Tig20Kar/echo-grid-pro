@@ -577,7 +577,7 @@ button.hint-btn:hover {
 }
 
 
-/* Version 10 — Level Editor */
+/* Version 9 Pro — Level Editor */
 .editor-screen { position: fixed; inset: 0; z-index: 100; display: none; overflow: auto; background: rgba(2,6,23,.97); padding: 18px; touch-action: pan-y; }
 .editor-screen.open { display: block; }
 .editor-shell { width: min(1120px, 100%); margin: 0 auto; }
@@ -618,3 +618,33 @@ button.hint-btn:hover {
 .editor-remove-piece:disabled { opacity:.35; cursor:not-allowed; }
 
 .editor-settings .editor-name { grid-column:1/-1; }
+
+
+/* Version 10 feature pack: polish, settings and mobile controls */
+button, .level-card, .editor-tool { -webkit-tap-highlight-color: transparent; }
+canvas { transition: box-shadow .25s ease, filter .25s ease; }
+canvas:active { filter: brightness(1.04); }
+.victory-screen.open { animation: victoryFade .38s ease both; }
+.victory-screen.open .victory-stars { animation: starPop .55s cubic-bezier(.2,.9,.2,1.2) both; }
+@keyframes victoryFade { from { opacity:0; } to { opacity:1; } }
+@keyframes starPop { from { transform:scale(.55) rotate(-8deg); opacity:0; } to { transform:scale(1) rotate(0); opacity:1; } }
+.level-card { will-change: transform; }
+.settings-screen { position:fixed; inset:0; z-index:110; display:none; align-items:center; justify-content:center; padding:18px; background:rgba(2,6,23,.88); backdrop-filter:blur(10px); touch-action:pan-y; }
+.settings-screen.open { display:flex; animation:victoryFade .2s ease both; }
+.settings-card { width:min(420px,100%); display:flex; flex-direction:column; gap:14px; padding:26px; border:1px solid #334155; border-radius:20px; background:linear-gradient(145deg,#17263d,#0f172a); box-shadow:0 24px 80px #0008; }
+.settings-card label { display:flex; align-items:center; gap:10px; color:#e2e8f0; text-align:left; font-size:14px; padding:8px 0; }
+.settings-card input { accent-color:#0ea5e9; width:18px; height:18px; }
+.mobile-pad { display:none; width:min(210px,90vw); margin:2px auto 0; gap:5px; text-align:center; touch-action:manipulation; }
+.mobile-pad > button { width:58px; height:42px; }
+.mobile-pad div { display:flex; justify-content:center; gap:6px; }
+.mobile-pad div button { width:58px; height:42px; }
+@media (max-width:600px) {
+  .mobile-pad { display:grid; }
+  .controls { max-width:100%; }
+  .controls button { min-height:38px; }
+  .stage-wrapper { max-height:47dvh; }
+  .settings-card { padding:20px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior:auto !important; animation-duration:.01ms !important; transition-duration:.01ms !important; }
+}

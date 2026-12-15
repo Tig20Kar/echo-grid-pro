@@ -40,6 +40,8 @@
                 <button class="play-btn" onclick="startGame()">▶ Խաղալ</button>
                 <button class="secondary-btn" onclick="openLevelEditor()">✎ Level Editor</button>
                 <button class="secondary-btn" onclick="openLevelsFromStart()">☰ Մակարդակներ</button>
+                <button class="secondary-btn" onclick="startDailyChallenge()">📅 Daily Challenge</button>
+                <button class="secondary-btn" onclick="openSettings()">⚙ Կարգավորումներ</button>
             </div>
         </div>
 
@@ -74,8 +76,26 @@
     <div class="controls">
         <button class="accent-btn" onclick="toggleLevelSelect()">☰ Մակարդակներ (L)</button>
         <button class="hint-btn" onclick="useHint()">💡 Հուշում · 3 փուլ (H)</button>
+        <button onclick="playLastReplay()">▶ Replay</button>
+        <button onclick="openSettings()">⚙ Կարգավորումներ</button>
         <button onclick="undoMove()">↩ Հետ (Z)</button>
         <button onclick="restartLevel()">↻ Նորից (R)</button>
+    </div>
+
+    <div class="mobile-pad" aria-label="Շարժման կառավարում">
+      <button onclick="mobileMove(0,-1)" aria-label="Վերև">▲</button>
+      <div><button onclick="mobileMove(-1,0)" aria-label="Ձախ">◀</button><button onclick="mobileMove(0,1)" aria-label="Ներքև">▼</button><button onclick="mobileMove(1,0)" aria-label="Աջ">▶</button></div>
+    </div>
+
+    <div class="settings-screen" id="settingsScreen" aria-hidden="true">
+      <div class="settings-card">
+        <div class="start-badge">ECHO GRID · SETTINGS</div><h2 class="start-title">ԿԱՐԳԱՎՈՐՈՒՄՆԵՐ</h2>
+        <label><input type="checkbox" id="soundSetting"> Ձայնային էֆեկտներ</label>
+        <label><input type="checkbox" id="motionSetting"> Նվազեցնել անիմացիաները</label>
+        <label><input type="checkbox" id="hapticsSetting"> Թրթռում՝ բջջայինում</label>
+        <button class="play-btn" onclick="saveSettings()">Պահպանել</button>
+        <button class="secondary-btn" onclick="closeSettings()">Փակել</button>
+      </div>
     </div>
 
     <div class="legend">
